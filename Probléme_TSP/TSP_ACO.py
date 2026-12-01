@@ -1,135 +1,204 @@
 
 import random
 
+# ==========================================
+# 1. MATRICE DES DISTANCES (7 VILLES)
+# ==========================================
+
 DISTANCES_TSP = [
-    [0, 2, 2, 7, 15, 2, 5, 7, 6, 5, 5, 2, 10, 2, 9],
-    [2, 0, 10, 4, 14, 3, 7, 15, 8, 2, 2, 9, 10, 3, 4],
-    [2, 10, 0, 1, 4, 3, 4, 3, 2, 3, 2, 1, 7, 4, 1],
-    [7, 4, 1, 0, 2, 15, 7, 7, 5, 4, 2, 4, 7, 1, 3],
-    [15, 14, 4, 2, 0, 7, 3, 2, 2, 7, 8, 6, 8, 2, 5],
-    [2, 3, 3, 15, 7, 0, 1, 7, 2, 10, 3, 5, 7, 3, 1],
-    [5, 7, 4, 7, 3, 1, 0, 2, 1, 3, 6, 2, 4, 10, 7],
-    [7, 15, 3, 7, 2, 7, 2, 0, 1, 4, 2, 9, 4, 7, 7],
-    [6, 8, 2, 5, 2, 2, 1, 1, 0, 2, 3, 5, 7, 1, 5],
-    [5, 2, 3, 4, 7, 10, 3, 4, 2, 0, 8, 10, 15, 7, 1],
-    [5, 2, 2, 2, 8, 3, 6, 2, 3, 8, 0, 7, 8, 5, 6],
-    [2, 9, 1, 4, 6, 5, 2, 9, 5, 10, 7, 0, 6, 10, 6],
-    [10, 10, 7, 7, 8, 7, 4, 4, 7, 15, 8, 6, 0, 1, 9],
-    [2, 3, 4, 1, 2, 3, 10, 7, 1, 7, 5, 10, 1, 0, 4],
-    [9, 4, 1, 3, 5, 1, 7, 7, 5, 1, 6, 6, 9, 4, 0]
+    [0, 2, 2, 7, 5, 2, 5],
+    [2, 0, 10, 4, 3, 3, 7],
+    [2, 10, 0, 1, 4, 3, 4],
+    [7, 4, 1, 0, 2, 15, 7],
+    [5, 3, 4, 2, 0, 7, 3],
+    [2, 3, 3, 15, 7, 0, 1],
+    [5, 7, 4, 7, 3, 1, 0]
 ]
 
 N_VILLES = len(DISTANCES_TSP)
 
+
+# ==========================================
+# 2. PARAMETRES ACO
+# ==========================================
+
+NOMBRE_FOURMIS = 5
+
+ALPHA = 1.0
+BETA = 3.0
+EVAPORATION = 0.3
+Q = 100
+
+
+# ==========================================
+# 3. CALCUL DE LA DISTANCE
+# ==========================================
 
 def calculer_distance(solution):
 
     distance = 0
 
     for i in range(len(solution)):
-        distance += DISTANCES_TSP[
-            solution[i]
-        ][
-            solution[(i + 1) % len(solution)]
-        ]
+
+        ville_actuelle = solution[i]
+        ville_suivante = solution[(i + 1) % len(solution)]
+
+        distance += DISTANCES_TSP[ville_actuelle][ville_suivante]
 
     return distance
 
 
-def construire_solution(pheromones, alpha=1, beta=3):
+# ==========================================
+# 4. CONSTRUCTION D'UNE SOLUTION
+# ==========================================
 
-    depart = random.randint(0, N_VILLES - 1)
+def construire_solution(pheromones, ville_depart):
 
-    solution = [depart]
-    non_visitees = set(range(N_VILLES))
-    non_visitees.remove(depart)
+    solution = [ville_depart]
 
-    while non_visitees:
+    villes_non_visitees = list(range(N_VILLES))
+    villes_non_visitees.remove(ville_depart)
 
-        ville_actuelle = solution[-1]
+    ville_actuelle = ville_depart
 
-        villes = list(non_visitees)
-        probabilites = []
+    while villes_non_visitees:
 
-        for ville in villes:
+        poids = []
 
-            tau = pheromones[ville_actuelle][ville] ** alpha
+        # Calcul des probabilites
+        for ville in villes_non_visitees:
 
-            eta = (
-                1 / DISTANCES_TSP[ville_actuelle][ville]
-            ) ** beta
+            tau = pheromones[ville_actuelle][ville] ** ALPHA
 
-            probabilites.append(tau * eta)
+            eta = (1 / DISTANCES_TSP[ville_actuelle][ville]) ** BETA
 
-        prochaine_ville = random.choices(
-            villes,
+            poids.append(tau * eta)
+
+        # Normalisation
+        total = sum(poids)
+
+        probabilites = [p / total for p in poids]
+
+        # Selection de la prochaine ville
+        ville_suivante = random.choices(
+            villes_non_visitees,
             weights=probabilites,
             k=1
         )[0]
 
-        solution.append(prochaine_ville)
-        non_visitees.remove(prochaine_ville)
+        solution.append(ville_suivante)
+
+        villes_non_visitees.remove(ville_suivante)
+
+        ville_actuelle = ville_suivante
 
     return solution
 
 
-def ACO(iterations=500, nombre_fourmis=30,
-        evaporation=0.3, alpha=1, beta=3, Q=100):
+# ==========================================
+# 5. AFFICHAGE DES PROBABILITES
+# ==========================================
 
+def afficher_probabilites(solution, pheromones):
+
+    print("\nProbabilites de selection de chaque ville :")
+
+    villes_visitees = [solution[0]]
+
+    for i in range(len(solution)):
+
+        ville_actuelle = solution[i]
+
+        ville_suivante = solution[(i + 1) % len(solution)]
+
+        villes_candidates = [
+            v for v in range(N_VILLES)
+            if v not in villes_visitees
+        ]
+
+        if not villes_candidates:
+            print(f"\nRetour vers la ville {solution[0]}")
+            break
+
+        poids = []
+
+        for ville in villes_candidates:
+
+            tau = pheromones[ville_actuelle][ville] ** ALPHA
+
+            eta = (1 / DISTANCES_TSP[ville_actuelle][ville]) ** BETA
+
+            poids.append(tau * eta)
+
+        total = sum(poids)
+
+        print(f"\nDepuis la ville {ville_actuelle} :")
+
+        for ville, p in zip(villes_candidates, poids):
+
+            probabilite = (p / total) * 100
+
+            print(f"Ville {ville} : {probabilite:.2f}%")
+
+        print(f"Ville choisie : {ville_suivante}")
+
+        villes_visitees.append(ville_suivante)
+
+
+# ==========================================
+# 6. ALGORITHME ACO
+# ==========================================
+
+def ACO():
+
+    # Initialisation des pheromones
     pheromones = [
-        [1.0] * N_VILLES
+        [1.0 for _ in range(N_VILLES)]
         for _ in range(N_VILLES)
     ]
 
-    meilleure_solution = None
-    meilleure_distance = float('inf')
+    solutions = []
 
-    for iteration in range(iterations):
+    # Chaque fourmi commence d'une ville differente
+    villes_depart = random.sample(
+        range(N_VILLES),
+        NOMBRE_FOURMIS
+    )
 
-        solutions = []
+    # Chaque fourmi construit une seule solution
+    for depart in villes_depart:
 
-        for _ in range(nombre_fourmis):
+        solution = construire_solution(pheromones, depart)
 
-            solution = construire_solution(
-                pheromones, alpha, beta
-            )
+        distance = calculer_distance(solution)
 
-            distance = calculer_distance(solution)
+        solutions.append((solution, distance))
 
-            solutions.append((solution, distance))
+    # Selection de la meilleure solution
+    meilleure_solution, meilleure_distance = min(
+        solutions,
+        key=lambda x: x[1]
+    )
 
-            if distance < meilleure_distance:
+    return meilleure_solution, meilleure_distance, pheromones
 
-                meilleure_solution = solution[:]
-                meilleure_distance = distance
 
-        # Evaporation
-        for i in range(N_VILLES):
-            for j in range(N_VILLES):
-                pheromones[i][j] *= (1 - evaporation)
-
-        # Depot des pheromones
-        for solution, distance in solutions:
-
-            depot = Q / distance
-
-            for i in range(N_VILLES):
-
-                ville1 = solution[i]
-                ville2 = solution[(i + 1) % N_VILLES]
-
-                pheromones[ville1][ville2] += depot
-                pheromones[ville2][ville1] += depot
-
-    return meilleure_solution, meilleure_distance
-
+# ==========================================
+# 7. PROGRAMME PRINCIPAL
+# ==========================================
 
 if __name__ == "__main__":
 
-    print("=== TSP - ACO ===")
+    meilleure_solution, meilleure_distance, pheromones = ACO()
 
-    sol, dist = ACO()
 
-    print("Meilleure solution :", sol)
-    print("Distance minimale :", dist)
-    print("Circuit :", sol + [sol[0]])
+
+    circuit = meilleure_solution + [meilleure_solution[0]]
+
+    print("Meilleur circuit :")
+
+    print(" -> ".join(map(str, circuit)))
+
+    print("Meilleure distance :", meilleure_distance)
+
+    afficher_probabilites(meilleure_solution, pheromones)
